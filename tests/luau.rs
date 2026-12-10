@@ -726,14 +726,15 @@ fn test_loadstring() -> Result<()> {
     let f = lua.load(r#"loadstring("return 123")"#).eval::<Function>()?;
     assert_eq!(f.call::<i32>(())?, 123);
 
-    let err = lua
+    let (_, err): (Value, String) = lua
         .load(r#"loadstring("retur 123", "chunk")"#) // typos:ignore
-        .exec()
-        .err()
+        .eval()
+        .ok()
         .unwrap();
-    assert!(err.to_string().contains(
-        r#"syntax error: [string "chunk"]:1: Incomplete statement: expected assignment or a function call"#
-    ));
+    assert!(
+        err.to_string()
+            .contains(r#"[string "chunk"]:1: Incomplete statement: expected assignment or a function call"#)
+    );
 
     Ok(())
 }
