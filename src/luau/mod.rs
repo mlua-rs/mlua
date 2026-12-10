@@ -9,11 +9,12 @@ use std::ffi::{CStr, CString};
 use std::os::raw::c_int;
 use std::ptr;
 
+use crate::Value;
 use crate::chunk::ChunkMode;
 use crate::error::{Error, Result};
 use crate::function::Function;
 use crate::state::{ExtraData, Lua, callback_error_ext};
-use crate::traits::{FromLuaMulti, IntoLua};
+use crate::traits::{FromLuaMulti, IntoLua, IntoLuaMulti};
 use crate::types::MaybeSend;
 
 pub use heap_dump::HeapDump;
@@ -158,13 +159,25 @@ unsafe extern "C-unwind" fn lua_loadstring(state: *mut ffi::lua_State) -> c_int 
         let (chunk, chunk_name) =
             <(String, Option<String>)>::from_stack_args(nargs, 1, Some("loadstring"), rawlua)?;
         let chunk_name = chunk_name.as_deref().unwrap_or("=(loadstring)");
-        (rawlua.lua())
+        let lua = rawlua.lua();
+        match lua
             .load(chunk)
             .set_name(chunk_name)
             .set_mode(ChunkMode::Text)
-            .into_function()?
-            .push_into_stack(rawlua)?;
-        Ok(1)
+            .into_function()
+        {
+            Ok(f) => {
+                f.push_into_stack(rawlua)?;
+                Ok(1)
+            }
+            Err(e) => match e {
+                Error::SyntaxError { message, .. } => {
+                    Ok((Value::Nil, Value::String(lua.create_string(message)?))
+                        .push_into_stack_multi(rawlua)?)
+                }
+                _ => Err(e),
+            },
+        }
     })
 }
 
