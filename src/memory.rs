@@ -118,7 +118,11 @@ unsafe extern "C" fn allocator(
         mem_diff -= osize as isize;
     }
     let mem_limit = mem_state.memory_limit;
-    let new_used_memory = mem_state.used_memory + mem_diff;
+    let new_used_memory = match mem_state.used_memory.checked_add(mem_diff) {
+        Some(used) => used,
+        // The total no longer fits into isize (possible on 32-bit targets)
+        None => return ptr::null_mut(),
+    };
     if mem_diff > 0 && mem_limit > 0 && new_used_memory > mem_limit && !mem_state.ignore_limit {
         #[cfg(feature = "luau")]
         {
@@ -126,7 +130,7 @@ unsafe extern "C" fn allocator(
         }
         return ptr::null_mut();
     }
-    mem_state.used_memory += mem_diff;
+    mem_state.used_memory = new_used_memory;
 
     if ptr.is_null() {
         // Allocate new memory

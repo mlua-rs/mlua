@@ -65,7 +65,7 @@ fn test_table() -> Result<()> {
 }
 
 #[test]
-#[cfg(target_os = "linux")] // Linux allow overcommiting the memory (relevant for CI)
+#[cfg(all(target_os = "linux", target_pointer_width = "64"))] // Linux allows overcommitting memory (relevant for CI)
 fn test_table_with_large_capacity() {
     let lua = Lua::new();
 
